@@ -1,5 +1,5 @@
 Prediction,Truth,Freq
-pos,pos,25
-neg,pos,31
-pos,neg,13
-neg,neg,85
+pos,pos,36
+neg,pos,20
+pos,neg,16
+neg,neg,82
