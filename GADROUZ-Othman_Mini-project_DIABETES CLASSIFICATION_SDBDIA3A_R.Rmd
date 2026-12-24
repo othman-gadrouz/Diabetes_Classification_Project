@@ -1,15 +1,52 @@
 ---
-title: "Mini-projet : Classification du diabète avec R et Shiny"
-subtitle: "Machine Learning with R — Filière SDBDIA3A"
-author: "GADROUZ Othman"
-date: "Décembre 2026"
 output:
   pdf_document:
-    toc: true
-    toc_depth: 2
+    toc: false
     number_sections: true
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{float}
+  - \floatplacement{table}{H}
+  - \renewcommand{\contentsname}{Sommaire}
+  - \setcounter{tocdepth}{2}
 encoding: UTF-8
 ---
+
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Large \textbf{Filière : Sciences des Données, Big Data et Intelligence Artificielle (SDBDIA3A)}\par}
+  \vspace{0.4cm}
+  {\large Module : Machine Learning with R\par}
+  \vspace{2.5cm}
+  \rule{\linewidth}{0.6mm}\\[0.5cm]
+  {\huge \bfseries Classification du diabète\\[0.2cm] avec R et Shiny\par}
+  \vspace{0.3cm}
+  {\large Rapport de mini-projet — Pipeline ML reproductible et déploiement interactif\par}
+  \rule{\linewidth}{0.6mm}\\[2.5cm]
+
+  \begin{minipage}{0.45\textwidth}
+    \begin{flushleft}
+      \large
+      \textbf{Réalisé par :}\\
+      GADROUZ Othman
+    \end{flushleft}
+  \end{minipage}
+  \hfill
+  \begin{minipage}{0.45\textwidth}
+    \begin{flushright}
+      \large
+      \textbf{Encadré par :}\\
+      Prof. Abdellah TAHIRI, Ph.D
+    \end{flushright}
+  \end{minipage}
+
+  \vfill
+  {\large Décembre 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
@@ -19,6 +56,9 @@ knitr::opts_chunk$set(
   fig.align = "center",
   out.width = "88%"
 )
+
+# Format LaTeX natif : empêche les tableaux de se couper sur deux pages
+options(knitr.table.format = "latex")
 
 library(dplyr)
 library(tidyr)
@@ -58,11 +98,9 @@ best_model_name <- if (!is.null(candidate_ranking) && nrow(candidate_ranking) > 
 }
 ```
 
-\newpage
-
 # Introduction et contexte
 
-Ce mini-projet s'inscrit dans le cadre du module *Machine Learning with R* L'objectif est de construire, de manière reproductible et sans fuite de données, un workflow complet de classification binaire permettant de prédire la variable cible `diabetes` (`pos` / `neg`), puis d'exposer le modèle retenu dans une application interactive développée avec **Shiny**.
+Ce mini-projet s'inscrit dans le cadre du module *Machine Learning with R*. L'objectif est de construire, de manière reproductible et sans fuite de données, un workflow complet de classification binaire permettant de prédire la variable cible `diabetes` (`pos` / `neg`), puis d'exposer le modèle retenu dans une application interactive développée avec **Shiny**.
 
 L'ensemble de la démarche suit les étapes suivantes :
 
