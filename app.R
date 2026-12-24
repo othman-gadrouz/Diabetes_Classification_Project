@@ -957,8 +957,8 @@ server <- function(input, output, session) {
         height = 0.2, color = "#334155"
       ) +
       geom_text(
-        aes(label = sprintf("%.3f", cv_roc_auc)),
-        hjust = -0.35, size = 3.6, fontface = "bold"
+        aes(x = cv_roc_auc + cv_std_err + 0.008, label = sprintf("%.3f", cv_roc_auc)),
+        hjust = 0, size = 3.6, fontface = "bold"
       ) +
       scale_fill_manual(values = c("FALSE" = "#94a3b8", "TRUE" = "#0f4c5c")) +
       coord_cartesian(xlim = c(0.5, 0.92)) +

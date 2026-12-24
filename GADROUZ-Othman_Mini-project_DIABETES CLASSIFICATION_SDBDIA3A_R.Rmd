@@ -268,8 +268,8 @@ if (!is.null(candidate_ranking)) {
       color = "#334155"
     ) +
     geom_text(
-      aes(label = sprintf("%.3f", cv_roc_auc)),
-      hjust = -0.35,
+      aes(x = cv_roc_auc + cv_std_err + 0.008, label = sprintf("%.3f", cv_roc_auc)),
+      hjust = 0,
       size = 3.5,
       fontface = "bold"
     ) +
