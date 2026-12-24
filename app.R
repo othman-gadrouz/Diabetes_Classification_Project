@@ -961,7 +961,7 @@ server <- function(input, output, session) {
         hjust = 0, size = 3.6, fontface = "bold"
       ) +
       scale_fill_manual(values = c("FALSE" = "#94a3b8", "TRUE" = "#0f4c5c")) +
-      coord_cartesian(xlim = c(0.5, 0.92)) +
+      coord_cartesian(xlim = c(0.50, 0.90)) +
       labs(x = "Mean 5-Fold CV ROC-AUC (± SE)", y = NULL) +
       theme_minimal(base_size = 12) +
       theme(legend.position = "none", panel.grid.minor = element_blank())

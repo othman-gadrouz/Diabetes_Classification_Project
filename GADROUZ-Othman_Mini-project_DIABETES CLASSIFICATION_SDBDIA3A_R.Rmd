@@ -274,7 +274,7 @@ if (!is.null(candidate_ranking)) {
       fontface = "bold"
     ) +
     scale_fill_manual(values = c("FALSE" = "#94a3b8", "TRUE" = "#0f4c5c")) +
-    coord_cartesian(xlim = c(0.50, 0.92)) +
+    coord_cartesian(xlim = c(0.50, 0.90)) +
     labs(x = "ROC-AUC moyen (CV 5 folds)", y = NULL) +
     theme_minimal(base_size = 11) +
     theme(legend.position = "none", panel.grid.minor = element_blank())
