@@ -266,10 +266,23 @@ Le jeu de test est laissé totalement de côté pendant la comparaison et le tun
 
 ```{r cv-baseline-table, echo=FALSE}
 if (!is.null(cv_baseline)) {
+  metric_labels <- c(
+    roc_auc   = "ROC-AUC",
+    pr_auc    = "PR-AUC",
+    accuracy  = "Accuracy",
+    sens      = "Sensibilité / Recall",
+    spec      = "Spécificité",
+    precision = "Précision",
+    f_meas    = "F1 Score"
+  )
+
   cv_baseline %>%
-    mutate(value = sprintf("%.4f (SE %.4f)", mean, std_err)) %>%
-    select(model, .metric, value) %>%
-    pivot_wider(names_from = .metric, values_from = value) %>%
+    mutate(
+      Métrique = dplyr::recode(.metric, !!!metric_labels),
+      value = sprintf("%.4f (SE %.4f)", mean, std_err)
+    ) %>%
+    select(Métrique, model, value) %>%
+    pivot_wider(names_from = model, values_from = value) %>%
     kable(caption = "Performances moyennes en validation croisée (modèles baseline).")
 }
 ```
