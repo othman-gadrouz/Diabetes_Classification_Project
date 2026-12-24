@@ -14,16 +14,16 @@ encoding: UTF-8
 
 \begin{titlepage}
   \centering
-  \vspace*{3cm}
-  {\Large \textbf{Filière : Sciences des Données, Big Data et Intelligence Artificielle (SDBDIA3A)}\par}
-  \vspace{0.4cm}
-  {\large Module : Machine Learning with R\par}
-  \vspace{2.5cm}
+  \vspace*{3.5cm}
   \rule{\linewidth}{0.6mm}\\[0.5cm]
   {\huge \bfseries Classification du diabète\\[0.2cm] avec R et Shiny\par}
+  \vspace{0.35cm}
+  {\large Rapport de mini-projet\par}
+  \rule{\linewidth}{0.6mm}\\[1.2cm]
+  {\large \textbf{Filière :} Sciences des Données, Big Data et Intelligence Artificielle (SDBDIA3A)\par}
   \vspace{0.3cm}
-  {\large Rapport de mini-projet — Pipeline ML reproductible et déploiement interactif\par}
-  \rule{\linewidth}{0.6mm}\\[2.5cm]
+  {\large \textbf{Module :} Machine Learning with R\par}
+  \vspace{2.5cm}
 
   \begin{minipage}{0.45\textwidth}
     \begin{flushleft}
