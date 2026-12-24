@@ -194,7 +194,7 @@ ui <- page_navbar(
   id = "main_nav",
   title = tags$span(
     "Diabetes Classification",
-    tags$span(" · R & Shiny", style = "font-weight: 400; opacity: 0.78; font-size: 0.92em;")
+    style = "font-weight: 700; letter-spacing: -0.01em;"
   ),
   theme = app_theme,
   fillable = FALSE,
@@ -203,12 +203,16 @@ ui <- page_navbar(
       body {
         background-color: #f5f7fa;
       }
-      .navbar-brand, .navbar .nav-link {
+      .navbar-brand {
         color: #ffffff !important;
+        padding-right: 24px;
+      }
+      .navbar .navbar-nav {
+        gap: 18px;
       }
       .navbar .nav-link {
-        color: rgba(255, 255, 255, 0.82) !important;
-        padding: 0.55rem 0.95rem !important;
+        color: rgba(255, 255, 255, 0.85) !important;
+        padding: 8px 6px !important;
         transition: color 0.15s ease;
       }
       .navbar .nav-link:hover {
@@ -217,98 +221,68 @@ ui <- page_navbar(
       .navbar .nav-link.active {
         color: #ffffff !important;
         font-weight: 600;
-        border-bottom: 2px solid #5eead4;
-      }
-      .navbar-badge {
-        background: rgba(255, 255, 255, 0.14);
-        color: #e2f1f2;
-        font-size: 0.78rem;
-        font-weight: 500;
-        padding: 4px 10px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-bottom: 2px solid #99f6e4;
       }
       .page-wrap {
         max-width: 1320px;
         margin: 0 auto;
-        padding: 0 12px 28px 12px;
+        padding: 0 12px 32px 12px;
       }
       .disclaimer-bar {
         max-width: 1320px;
-        margin: 12px auto 12px auto;
-        padding: 9px 15px;
+        margin: 14px auto 10px auto;
+        padding: 9px 14px;
         background: #fffbeb;
         border: 1px solid #fde68a;
         border-left: 4px solid #d97706;
-        border-radius: 8px;
+        border-radius: 6px;
         color: #78350f;
-        font-size: 0.84rem;
-        line-height: 1.45;
-      }
-      .disclaimer-bar code {
-        background: rgba(217, 119, 6, 0.12);
-        color: #78350f;
-        padding: 1px 5px;
-        border-radius: 4px;
-        font-size: 0.82em;
+        font-size: 0.85rem;
       }
       .card {
         border: 1px solid #e2e8f0;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
-        margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        margin-bottom: 18px;
         background: #ffffff;
-        border-radius: 10px;
-        overflow: hidden;
       }
       .card-header {
         background-color: #ffffff;
         border-bottom: 1px solid #f1f5f9;
         font-weight: 600;
         color: #0f172a;
-        font-size: 0.94rem;
-        padding: 11px 18px;
-      }
-      .form-label, .control-label {
-        font-size: 0.84rem;
-        font-weight: 500;
-        color: #334155;
-        margin-bottom: 4px;
-      }
-      .form-group {
-        margin-bottom: 10px;
+        font-size: 0.95rem;
+        padding: 12px 18px;
       }
       .kpi-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 10px;
-        padding: 15px 18px;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+        padding: 14px 16px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         height: 100%;
       }
-      .kpi-card.accent-primary { box-shadow: inset 0 3px 0 0 #0f4c5c, 0 1px 4px rgba(15, 23, 42, 0.05); }
-      .kpi-card.accent-success { box-shadow: inset 0 3px 0 0 #15803d, 0 1px 4px rgba(15, 23, 42, 0.05); }
-      .kpi-card.accent-danger  { box-shadow: inset 0 3px 0 0 #b91c1c, 0 1px 4px rgba(15, 23, 42, 0.05); }
-      .kpi-card.accent-slate   { box-shadow: inset 0 3px 0 0 #64748b, 0 1px 4px rgba(15, 23, 42, 0.05); }
+      .kpi-card.accent-primary { border-top: 3px solid #0f4c5c; }
+      .kpi-card.accent-success { border-top: 3px solid #15803d; }
+      .kpi-card.accent-danger  { border-top: 3px solid #b91c1c; }
+      .kpi-card.accent-slate   { border-top: 3px solid #64748b; }
       .kpi-label {
-        font-size: 0.74rem;
+        font-size: 0.78rem;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
         color: #64748b;
-        margin-bottom: 5px;
+        margin-bottom: 4px;
         font-weight: 600;
       }
       .kpi-value {
-        font-size: 1.6rem;
+        font-size: 1.55rem;
         font-weight: 700;
         color: #0f172a;
         line-height: 1.2;
       }
-      .kpi-value.val-success { color: #15803d; }
-      .kpi-value.val-danger  { color: #b91c1c; }
       .kpi-sub {
         font-size: 0.78rem;
         color: #64748b;
-        margin-top: 5px;
+        margin-top: 4px;
       }
       .helper-text {
         font-size: 0.82rem;
@@ -401,6 +375,7 @@ ui <- page_navbar(
   ),
 
   # ==================== TAB 1: PREDICTION ===================
+  nav_spacer(),
   nav_panel(
     title = "Prediction",
     div(
@@ -425,7 +400,7 @@ ui <- page_navbar(
             layout_columns(
               col_widths = c(6, 6),
               numericInput("glucose", "Glucose (mg/dL)", value = round(get_stat("glucose", median, 119)), min = 40, max = 250, step = 1),
-              numericInput("pressure", "Blood Pressure (mm Hg)", value = round(get_stat("pressure", median, 72)), min = 20, max = 140, step = 1)
+              numericInput("pressure", "Blood Pressure", value = round(get_stat("pressure", median, 72)), min = 20, max = 140, step = 1)
             ),
             layout_columns(
               col_widths = c(6, 6),
@@ -790,11 +765,11 @@ server <- function(input, output, session) {
     )
   })
 
-  kpi_box <- function(label, value, sub = NULL, accent = "accent-primary", val_class = NULL) {
+  kpi_box <- function(label, value, sub = NULL, accent = "accent-primary") {
     div(
       class = paste("kpi-card", accent),
       div(class = "kpi-label", label),
-      div(class = paste("kpi-value", val_class), value),
+      div(class = "kpi-value", value),
       if (!is.null(sub)) div(class = "kpi-sub", sub)
     )
   }
@@ -811,8 +786,7 @@ server <- function(input, output, session) {
         "Predicted Class",
         if (is_pos) "Positive" else "Negative",
         paste0("Threshold: ", sprintf("%.2f", thr)),
-        accent = if (is_pos) "accent-danger" else "accent-success",
-        val_class = if (is_pos) "val-danger" else "val-success"
+        accent = if (is_pos) "accent-danger" else "accent-success"
       ),
       kpi_box(
         "P(diabetes = pos)",
@@ -841,37 +815,27 @@ server <- function(input, output, session) {
     )
 
     ggplot(plot_df, aes(x = prob, y = class, fill = class)) +
-      geom_col(width = 0.52) +
+      geom_col(width = 0.55) +
       geom_vline(xintercept = thr, linetype = "dashed", color = "#0f172a", linewidth = 0.9) +
       annotate(
-        "label", x = thr, y = 2.52,
+        "text", x = thr, y = 2.45,
         label = sprintf("Threshold %.2f", thr),
-        hjust = if (thr > 0.78) 1.05 else -0.05,
-        size = 3.3, color = "#0f172a", fill = "#f1f5f9",
-        label.size = 0.2, fontface = "bold"
+        hjust = if (thr > 0.78) 1.08 else -0.08,
+        size = 3.5, color = "#0f172a", fontface = "bold"
       ) +
       geom_text(
         aes(label = scales::percent(prob, accuracy = 0.1)),
-        hjust = ifelse(plot_df$prob > 0.18, 1.16, -0.16),
+        hjust = ifelse(plot_df$prob > 0.18, 1.15, -0.15),
         color = ifelse(plot_df$prob > 0.18, "white", "#0f172a"),
         fontface = "bold", size = 4
       ) +
-      scale_x_continuous(
-        limits = c(0, 1),
-        breaks = seq(0, 1, by = 0.25),
-        labels = scales::percent_format()
-      ) +
-      scale_y_discrete(expand = expansion(add = c(0.45, 0.72))) +
-      scale_fill_manual(values = c("Negative (neg)" = "#0f766e", "Positive (pos)" = "#c0392b")) +
+      scale_x_continuous(limits = c(0, 1), labels = scales::percent_format()) +
+      scale_fill_manual(values = c("Negative (neg)" = "#2a9d8f", "Positive (pos)" = "#c1121f")) +
       labs(x = "Predicted probability", y = NULL) +
       theme_minimal(base_size = 12) +
       theme(
         legend.position = "none",
-        panel.grid.minor = element_blank(),
-        panel.grid.major.y = element_blank(),
-        axis.text.y = element_text(face = "bold", color = "#0f172a", size = 11),
-        axis.title.x = element_text(margin = margin(t = 8), color = "#475569"),
-        plot.margin = margin(t = 12, r = 16, b = 8, l = 6)
+        panel.grid.minor = element_blank()
       )
   })
 
