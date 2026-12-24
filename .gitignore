@@ -1,0 +1,12 @@
+# RStudio / R temporary files
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rcheck/
+rsconnect/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

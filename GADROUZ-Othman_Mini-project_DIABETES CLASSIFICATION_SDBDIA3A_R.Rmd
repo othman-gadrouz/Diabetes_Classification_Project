@@ -1,0 +1,512 @@
+---
+title: "Mini-projet : Classification du diabète avec R et Shiny"
+subtitle: "Machine Learning with R — Filière SDBDIA3A"
+author: "GADROUZ Othman"
+date: "Décembre 2026"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+encoding: UTF-8
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  out.width = "88%"
+)
+
+library(dplyr)
+library(tidyr)
+library(readr)
+library(ggplot2)
+library(knitr)
+
+# Chargement sécurisé des artefacts générés par train_model.R
+read_csv_safe <- function(path) {
+  if (file.exists(path)) readr::read_csv(path, show_col_types = FALSE) else NULL
+}
+
+diabetes_used     <- read_csv_safe("data/SynthDiabetes2_used.csv")
+data_audit        <- read_csv_safe("models/data_dictionary_audit.csv")
+cv_baseline       <- read_csv_safe("models/cv_model_comparison.csv")
+cv_tuned          <- read_csv_safe("models/tuned_cv_metrics.csv")
+candidate_ranking <- read_csv_safe("models/candidate_ranking.csv")
+threshold_cv      <- read_csv_safe("models/threshold_analysis_cv.csv")
+test_metrics      <- read_csv_safe("models/test_metrics.csv")
+test_predictions  <- read_csv_safe("models/test_predictions.csv")
+confusion_df      <- read_csv_safe("models/confusion_matrix.csv")
+
+selected_threshold <- if (file.exists("models/best_threshold.rds")) {
+  as.numeric(readRDS("models/best_threshold.rds"))
+} else if (!is.null(threshold_cv) && nrow(threshold_cv) > 0) {
+  threshold_cv %>%
+    slice_max(youden_j, n = 1, with_ties = FALSE) %>%
+    pull(threshold)
+} else {
+  0.50
+}
+
+best_model_name <- if (!is.null(candidate_ranking) && nrow(candidate_ranking) > 0) {
+  candidate_ranking$model[1]
+} else {
+  "Non disponible (exécuter train_model.R)"
+}
+```
+
+\newpage
+
+# Introduction et contexte
+
+Ce mini-projet s'inscrit dans le cadre du module *Machine Learning with R* (filière SDBDIA3A, encadré par le Prof. Abdellah TAHIRI, Ph.D). L'objectif est de construire, de manière reproductible et sans fuite de données, un workflow complet de classification binaire permettant de prédire la variable cible `diabetes` (`pos` / `neg`), puis d'exposer le modèle retenu dans une application interactive développée avec **Shiny**.
+
+L'ensemble de la démarche suit les étapes suivantes :
+
+1. Chargement et inspection du jeu de données synthétique `mlbench::SynthDiabetes2` ;
+2. Audit des variables, analyse des valeurs manquantes et exploration visuelle (EDA) ;
+3. Découpage stratifié entraînement / test (80 % / 20 %) et prétraitement encapsulé dans une `recipe` ;
+4. Comparaison par validation croisée stratifiée (5 folds) de cinq algorithmes : Régression Logistique, Arbre de Décision, SVM-RBF, Random Forest et XGBoost ;
+5. Optimisation des hyperparamètres (*tuning*) de **Random Forest** et **XGBoost** uniquement sur les folds d'entraînement ;
+6. Sélection du meilleur modèle selon le **ROC-AUC moyen en validation croisée**, puis évaluation finale unique sur le jeu de test au seuil de **0,50** ;
+7. Déploiement d'une application interactive Shiny (`app.R`).
+
+> **Note importante :** Les données utilisées sont entièrement synthétiques (`mlbench::SynthDiabetes2`). Ce projet a un objectif strictement pédagogique et ne constitue en aucun cas un outil de diagnostic médical.
+
+---
+
+# Données et audit initial
+
+## Chargement et provenance
+
+Le jeu de données provient du package `mlbench` (version `>= 2.1-11`). Comme expliqué dans la documentation officielle, les données historiques Pima ont été retirées de la distribution pour des raisons de provenance et de consentement ; `SynthDiabetes2` les remplace de façon synthétique en conservant leur structure et leurs valeurs manquantes. Aucune ligne ne correspond à une personne réelle.
+
+Le script `data/01_load_dataset.R` vérifie la version du package et exporte une copie locale en CSV :
+
+```{r load-script-example, eval=FALSE}
+source("data/01_load_dataset.R")
+# Ensuite, le pipeline complet est exécuté avec :
+source("train_model.R")
+```
+
+```{r data-overview, echo=FALSE}
+if (!is.null(diabetes_used)) {
+  n_obs <- nrow(diabetes_used)
+  n_var <- ncol(diabetes_used)
+  cls_tbl <- table(diabetes_used$diabetes)
+  cat(sprintf(
+    "Dimensions du jeu de données utilisé : %d observations et %d variables.\n",
+    n_obs, n_var
+  ))
+  cat(sprintf(
+    "Répartition de la variable cible : neg = %d (%.1f%%), pos = %d (%.1f%%).\n",
+    cls_tbl[["neg"]], 100 * cls_tbl[["neg"]] / n_obs,
+    cls_tbl[["pos"]], 100 * cls_tbl[["pos"]] / n_obs
+  ))
+}
+```
+
+## Audit des variables et valeurs manquantes
+
+Le tableau ci-dessous présente le type de chaque variable ainsi que le nombre et le pourcentage de valeurs manquantes (`NA`) enregistrés par `train_model.R`.
+
+```{r audit-table, echo=FALSE}
+if (!is.null(data_audit)) {
+  data_audit %>%
+    rename(
+      Variable = variable,
+      Type = class,
+      `Valeurs manquantes (n)` = missing_count,
+      `Valeurs manquantes (%)` = missing_percentage
+    ) %>%
+    kable(caption = "Audit des variables et des valeurs manquantes (SynthDiabetes2).")
+}
+```
+
+On observe que deux variables présentent une proportion importante de valeurs manquantes : `insulin` (plus de la moitié des observations) et `triceps` (environ un tiers). Les variables `pressure`, `mass` et `glucose` ne comptent que quelques valeurs manquantes. Ces `NA` ne sont pas supprimées mais traitées par **imputation médiane** à l'intérieur des folds de validation croisée afin d'éviter toute perte de données et toute fuite d'information.
+
+## Statistiques descriptives par classe
+
+```{r descriptive-table, echo=FALSE}
+if (!is.null(diabetes_used)) {
+  diabetes_used %>%
+    pivot_longer(cols = -diabetes, names_to = "Variable", values_to = "val") %>%
+    group_by(Variable, diabetes) %>%
+    summarise(
+      med = round(median(val, na.rm = TRUE), 2),
+      moy = round(mean(val, na.rm = TRUE), 2),
+      .groups = "drop"
+    ) %>%
+    pivot_wider(
+      names_from = diabetes,
+      values_from = c(med, moy)
+    ) %>%
+    select(
+      Variable,
+      `Médiane (neg)` = med_neg,
+      `Médiane (pos)` = med_pos,
+      `Moyenne (neg)` = moy_neg,
+      `Moyenne (pos)` = moy_pos
+    ) %>%
+    kable(caption = "Médiane et moyenne des prédicteurs selon la classe cible.")
+}
+```
+
+---
+
+# Analyse exploratoire des données (EDA)
+
+Les figures générées par `train_model.R` permettent de visualiser la répartition de la cible, les valeurs manquantes et la distribution des prédicteurs selon l'issue.
+
+```{r eda-outcome, echo=FALSE, fig.cap="Répartition des classes de la variable cible (diabetes)."}
+if (file.exists("plots/eda_outcome_distribution.png")) {
+  knitr::include_graphics("plots/eda_outcome_distribution.png")
+}
+```
+
+```{r eda-missing, echo=FALSE, fig.cap="Pourcentage de valeurs manquantes par variable.", out.width="82%"}
+if (file.exists("plots/eda_missingness.png")) {
+  knitr::include_graphics("plots/eda_missingness.png")
+}
+```
+
+```{r eda-predictors, echo=FALSE, fig.cap="Distribution des huit prédicteurs selon la classe cible.", out.width="98%"}
+if (file.exists("plots/eda_predictor_distributions.png")) {
+  knitr::include_graphics("plots/eda_predictor_distributions.png")
+}
+```
+
+**Principaux constats :**
+
+- La variable cible présente un déséquilibre modéré (environ 63,5 % de cas `neg` contre 36,5 % de cas `pos`), ce qui justifie l'usage de la stratification et le suivi de métriques complémentaires à l'accuracy (`ROC-AUC`, `PR-AUC`, `F1`, sensibilité et spécificité).
+- Les valeurs manquantes se concentrent sur `insulin` et `triceps`, deux mesures biologiques souvent non renseignées dans ce type de cohorte.
+- Visuellement, les observations `pos` tendent à afficher des valeurs plus élevées de `glucose`, `mass` (IMC), `age` et `pregnant`, ce qui laisse anticiper un bon pouvoir discriminant pour ces variables.
+
+---
+
+# Méthodologie et pipeline de modélisation
+
+Afin de garantir des résultats reproductibles et non biaisés, la graine aléatoire est fixée à `set.seed(2026)` et l'ensemble du prétraitement est encapsulé dans des objets `workflow` de `tidymodels`.
+
+```{r pipeline-code, eval=FALSE}
+set.seed(2026)
+
+# 1. Découpage stratifié 80% entraînement / 20% test
+data_split <- initial_split(diabetes, prop = 0.80, strata = diabetes)
+train_data <- training(data_split)
+test_data  <- testing(data_split)
+
+# 2. Recette de prétraitement (apprise uniquement dans chaque fold)
+diabetes_recipe <- recipe(diabetes ~ ., data = train_data) %>%
+  step_impute_median(all_numeric_predictors()) %>%
+  step_zv(all_predictors()) %>%
+  step_normalize(all_numeric_predictors())
+
+# 3. Validation croisée stratifiée 5 folds sur le jeu d'entraînement
+folds <- vfold_cv(train_data, v = 5, strata = diabetes)
+```
+
+## Modèles comparés et stratégie de tuning
+
+Conformément au guide du projet, cinq algorithmes de classification sont évalués :
+
+- **Modèles de référence (baseline)** : Régression Logistique (`glm`), Arbre de Décision (`rpart`) et SVM à noyau RBF (`kernlab`) ;
+- **Modèles optimisés par grille régulière (folds d'entraînement uniquement)** :
+  - **Random Forest** (`ranger`, avec `importance = "impurity"`) : `mtry`, `min_n` et `trees` ;
+  - **XGBoost** (`xgboost`) : `trees`, `tree_depth`, `learn_rate` et `min_n`.
+
+Le jeu de test est laissé totalement de côté pendant la comparaison et le tuning. Le choix final se fait uniquement sur la moyenne du **ROC-AUC** en validation croisée.
+
+---
+
+# Résultats en validation croisée
+
+## Comparaison des modèles de référence
+
+```{r cv-baseline-table, echo=FALSE}
+if (!is.null(cv_baseline)) {
+  cv_baseline %>%
+    mutate(value = sprintf("%.4f (SE %.4f)", mean, std_err)) %>%
+    select(model, .metric, value) %>%
+    pivot_wider(names_from = .metric, values_from = value) %>%
+    kable(caption = "Performances moyennes en validation croisée (modèles baseline).")
+}
+```
+
+## Classement global des candidats
+
+```{r ranking-table, echo=FALSE}
+if (!is.null(candidate_ranking)) {
+  candidate_ranking %>%
+    mutate(Rang = row_number()) %>%
+    select(
+      Rang,
+      Modèle = model,
+      `ROC-AUC moyen (CV)` = cv_roc_auc,
+      `Erreur standard` = cv_std_err
+    ) %>%
+    kable(digits = 4, caption = "Classement des cinq modèles candidats selon le ROC-AUC moyen en CV.")
+}
+```
+
+```{r ranking-plot, echo=FALSE, fig.height=3.6, fig.width=6.8, fig.cap="Comparaison des modèles candidats (ROC-AUC moyen ± erreur standard en CV 5 folds)."}
+if (!is.null(candidate_ranking)) {
+  df_plot <- candidate_ranking %>%
+    mutate(
+      model = reorder(model, cv_roc_auc),
+      is_best = cv_roc_auc == max(cv_roc_auc)
+    )
+
+  ggplot(df_plot, aes(x = cv_roc_auc, y = model, fill = is_best)) +
+    geom_col(width = 0.6) +
+    geom_errorbarh(
+      aes(xmin = cv_roc_auc - cv_std_err, xmax = cv_roc_auc + cv_std_err),
+      height = 0.2,
+      color = "#334155"
+    ) +
+    geom_text(
+      aes(label = sprintf("%.3f", cv_roc_auc)),
+      hjust = -0.35,
+      size = 3.5,
+      fontface = "bold"
+    ) +
+    scale_fill_manual(values = c("FALSE" = "#94a3b8", "TRUE" = "#0f4c5c")) +
+    coord_cartesian(xlim = c(0.50, 0.92)) +
+    labs(x = "ROC-AUC moyen (CV 5 folds)", y = NULL) +
+    theme_minimal(base_size = 11) +
+    theme(legend.position = "none", panel.grid.minor = element_blank())
+}
+```
+
+Le modèle retenu à l'issue de la validation croisée est **`r best_model_name`**.
+
+---
+
+# Analyse de l'effet du seuil de classification
+
+Le seuil de `0,50` mentionné dans le guide constitue une valeur de référence indicative. Or, dans un problème de classification binaire légèrement déséquilibré (environ 36,5 % de cas `pos`), ce seuil par défaut privilégie souvent la spécificité au détriment de la sensibilité.
+
+Afin de trouver un meilleur équilibre **sans fuite de données**, plusieurs seuils candidats entre `0,30` et `0,70` (par pas de `0,05`) sont évalués **uniquement sur les prédictions hors-pli (out-of-fold)** issues de la validation croisée du modèle retenu (**`r best_model_name`**). Le jeu de test reste totalement intact.
+
+Le critère utilisé pour sélectionner le seuil final est l'**indice de Youden** :
+
+$$J = \text{Sensibilité} + \text{Spécificité} - 1$$
+
+```{r threshold-code, eval=FALSE}
+thresholds <- seq(0.30, 0.70, by = 0.05)
+
+# Évaluation sur les prédictions OOF (folds d'entraînement uniquement)
+threshold_results <- purrr::map_dfr(thresholds, function(thr) {
+  pred_class <- factor(
+    ifelse(oof_predictions$.pred_pos >= thr, "pos", "neg"),
+    levels = c("pos", "neg")
+  )
+  tibble(
+    threshold   = thr,
+    accuracy    = yardstick::accuracy_vec(oof_predictions$diabetes, pred_class),
+    sensitivity = yardstick::sens_vec(oof_predictions$diabetes, pred_class, event_level = "first"),
+    specificity = yardstick::spec_vec(oof_predictions$diabetes, pred_class, event_level = "first"),
+    precision   = yardstick::precision_vec(oof_predictions$diabetes, pred_class, event_level = "first"),
+    f1_score    = yardstick::f_meas_vec(oof_predictions$diabetes, pred_class, event_level = "first")
+  )
+}) %>%
+  mutate(youden_j = sensitivity + specificity - 1)
+
+best_threshold <- threshold_results %>%
+  slice_max(youden_j, n = 1, with_ties = FALSE) %>%
+  pull(threshold)
+```
+
+## Résultats sur les prédictions hors-pli (CV 5 folds)
+
+```{r threshold-table, echo=FALSE}
+if (!is.null(threshold_cv)) {
+  threshold_cv %>%
+    rename(
+      Seuil = threshold,
+      Accuracy = accuracy,
+      Sensibilité = sensitivity,
+      Spécificité = specificity,
+      Précision = precision,
+      F1 = f1_score,
+      `Youden J` = youden_j
+    ) %>%
+    kable(digits = 4, caption = "Évolution des métriques CV (OOF) selon le seuil de classification.")
+}
+```
+
+```{r threshold-plot, echo=FALSE, fig.cap="Évolution des métriques de classification en fonction du seuil (CV hors-pli).", out.width="88%"}
+if (file.exists("plots/threshold_performance.png")) {
+  knitr::include_graphics("plots/threshold_performance.png")
+}
+```
+
+**Interprétation de l'effet du seuil :**
+
+- **Abaisser le seuil** (ex. `0,30` – `0,40`) classe davantage d'observations comme positives : la **sensibilité** augmente nettement (moins de faux négatifs), tandis que la **spécificité** et la **précision** diminuent progressivement.
+- **Relever le seuil** (ex. `0,60` – `0,70`) rend la décision plus stricte : la **spécificité** et la **précision** deviennent élevées, mais beaucoup de cas positifs sont manqués (chute marquée de la sensibilité et du F1).
+- Le compromis optimal selon l'indice de Youden est atteint au seuil **`r sprintf("%.2f", selected_threshold)`**, retenu pour l'évaluation finale.
+
+---
+
+# Évaluation finale sur le jeu de test
+
+Le workflow gagnant est ré-entraîné sur l'ensemble du jeu d'entraînement (`last_fit`), puis évalué **une seule fois** sur la partition de test. Le tableau ci-dessous compare directement les performances au **seuil de référence (`0,50`)** et au **seuil optimal choisi en CV (`r sprintf("%.2f", selected_threshold)`)**.
+
+## Comparaison des métriques : seuil `0,50` vs seuil retenu (`r sprintf("%.2f", selected_threshold)`)
+
+```{r test-metrics-comparison, echo=FALSE}
+if (!is.null(test_predictions) && "diabetes" %in% names(test_predictions)) {
+  truth <- factor(test_predictions$diabetes, levels = c("pos", "neg"))
+  probs <- test_predictions$.pred_pos
+  roc_val <- yardstick::roc_auc_vec(truth, probs, event_level = "first")
+  pr_val  <- yardstick::pr_auc_vec(truth, probs, event_level = "first")
+  brier_val <- mean((probs - as.numeric(truth == "pos"))^2)
+
+  calc_col <- function(thr) {
+    pred_cls <- factor(ifelse(probs >= thr, "pos", "neg"), levels = c("pos", "neg"))
+    round(c(
+      roc_val,
+      pr_val,
+      brier_val,
+      yardstick::accuracy_vec(truth, pred_cls),
+      yardstick::sens_vec(truth, pred_cls, event_level = "first"),
+      yardstick::spec_vec(truth, pred_cls, event_level = "first"),
+      yardstick::precision_vec(truth, pred_cls, event_level = "first"),
+      yardstick::f_meas_vec(truth, pred_cls, event_level = "first")
+    ), 4)
+  }
+
+  comp_tbl <- tibble(
+    Métrique = c(
+      "ROC-AUC (indépendant du seuil)",
+      "PR-AUC (indépendant du seuil)",
+      "Brier Score (plus bas = mieux)",
+      "Accuracy",
+      "Sensibilité / Recall",
+      "Spécificité",
+      "Précision",
+      "F1 Score"
+    ),
+    `Seuil 0,50 (référence)` = calc_col(0.50),
+    `Seuil choisi (CV)` = calc_col(selected_threshold)
+  )
+  names(comp_tbl)[3] <- sprintf("Seuil %.2f (choisi)", selected_threshold)
+
+  kable(
+    comp_tbl,
+    caption = "Comparaison des métriques sur le jeu de test entre le seuil indicatif 0,50 et le seuil retenu par Youden's J."
+  )
+} else if (!is.null(test_metrics)) {
+  kable(test_metrics, digits = 4, caption = "Performances finales du modèle retenu sur le jeu de test.")
+}
+```
+
+## Matrice de confusion
+
+```{r confusion-table, echo=FALSE}
+if (!is.null(test_predictions) && "diabetes" %in% names(test_predictions)) {
+  cm_opt <- test_predictions %>%
+    mutate(
+      Prediction = factor(ifelse(.pred_pos >= selected_threshold, "pos", "neg"), levels = c("pos", "neg")),
+      Truth = factor(diabetes, levels = c("pos", "neg"))
+    ) %>%
+    count(Prediction, Truth, .drop = FALSE) %>%
+    pivot_wider(names_from = Truth, values_from = n) %>%
+    rename(`Prédiction \\ Réalité` = Prediction)
+
+  kable(
+    cm_opt,
+    caption = sprintf("Matrice de confusion sur le jeu de test au seuil retenu (%.2f).", selected_threshold)
+  )
+} else if (!is.null(confusion_df)) {
+  confusion_df %>%
+    pivot_wider(names_from = Truth, values_from = Freq) %>%
+    rename(`Prédiction \\ Réalité` = Prediction) %>%
+    kable(caption = "Matrice de confusion sur le jeu de test (pos = classe positive).")
+}
+```
+
+## Courbe ROC sur le jeu de test
+
+```{r roc-plot, echo=FALSE, fig.cap="Courbe ROC obtenue sur le jeu de test par le modèle sélectionné.", out.width="78%"}
+if (file.exists("plots/test_roc_curve.png")) {
+  knitr::include_graphics("plots/test_roc_curve.png")
+}
+```
+
+```{r interpretation, echo=FALSE, results='asis'}
+if (!is.null(test_predictions) && "diabetes" %in% names(test_predictions)) {
+  truth <- factor(test_predictions$diabetes, levels = c("pos", "neg"))
+  probs <- test_predictions$.pred_pos
+  roc_val <- yardstick::roc_auc_vec(truth, probs, event_level = "first")
+  brier_val <- mean((probs - as.numeric(truth == "pos"))^2)
+
+  p_050 <- factor(ifelse(probs >= 0.50, "pos", "neg"), levels = c("pos", "neg"))
+  p_opt <- factor(ifelse(probs >= selected_threshold, "pos", "neg"), levels = c("pos", "neg"))
+
+  cat(sprintf(
+    paste0(
+      "Les métriques indépendantes du seuil restent identiques (**ROC-AUC = %.3f**, **Brier score = %.3f**). ",
+      "En passant du seuil indicatif **0,50** au seuil retenu **%.2f**, la **sensibilité** évolue de **%.3f** à **%.3f** ",
+      "et le **F1 score** de **%.3f** à **%.3f**, tandis que la **spécificité** passe de **%.3f** à **%.3f**. ",
+      "Ce compromis illustre clairement l'intérêt d'ajuster le seuil sur la validation croisée plutôt que d'utiliser ",
+      "systématiquement `0,50`."
+    ),
+    roc_val, brier_val, selected_threshold,
+    yardstick::sens_vec(truth, p_050, event_level = "first"),
+    yardstick::sens_vec(truth, p_opt, event_level = "first"),
+    yardstick::f_meas_vec(truth, p_050, event_level = "first"),
+    yardstick::f_meas_vec(truth, p_opt, event_level = "first"),
+    yardstick::spec_vec(truth, p_050, event_level = "first"),
+    yardstick::spec_vec(truth, p_opt, event_level = "first")
+  ))
+}
+```
+
+---
+
+# Application interactive Shiny
+
+Le modèle final sauvegardé dans `models/final_workflow.rds` est intégré dans une application web interactive développée avec `shiny`, `bslib` et `DT` (`app.R`). Elle est organisée en trois onglets :
+
+1. **Prediction** : saisie des huit prédicteurs (valeurs par défaut égales aux médianes du jeu de données, possibilité de laisser des champs vides pour tester l'imputation médiane), réglage d'un seuil illustratif (0,50 par défaut), bouton *Run prediction*, graphique de probabilité et comparaison avec les médianes `neg` / `pos`.
+2. **Evaluation** : affichage des huit métriques demandées, curseur de seuil interactif recalculant en direct la matrice de confusion et la position sur la courbe ROC, comparaison CV des cinq modèles et tableau des prédictions de test téléchargeable en CSV.
+3. **Model & Data** : résumé de la méthodologie et des hyperparamètres, graphique d'importance des variables, graphiques EDA présentés dans des sous-onglets lisibles, audit des valeurs manquantes, statistiques descriptives, provenance du dataset et `sessionInfo()`.
+
+**Exécution locale :**
+
+```{r shiny-run-code, eval=FALSE}
+shiny::runApp()
+```
+
+**Liens du projet :**
+
+- **Application Shiny déployée** : *[À compléter avec le lien shinyapps.io / Posit Connect Cloud]*
+- **Dépôt GitHub** : https://github.com/othman-gadrouz/Diabetes_Classification_Project
+
+---
+
+# Limites et usage responsable
+
+- Le jeu de données `mlbench::SynthDiabetes2` est **synthétique** et imite une cohorte historique restreinte.
+- Aucune validation externe, prospective ou clinique n'a été réalisée, et aucun audit d'équité (*fairness*) n'a été effectué.
+- La probabilité retournée par le modèle est un indicateur pédagogique et **ne représente pas un risque médical réel**.
+- **Cette application ne doit pas être utilisée pour diagnostiquer, dépister ou traiter une personne.**
+
+---
+
+# Reproductibilité (`sessionInfo`)
+
+Pour garantir la traçabilité des versions de R et des packages utilisés lors de l'entraînement, le fichier `models/sessionInfo.txt` est généré automatiquement à la fin de `train_model.R`.
+
+```{r session-info, echo=FALSE, comment=""}
+if (file.exists("models/sessionInfo.txt")) {
+  cat(paste(readLines("models/sessionInfo.txt", warn = FALSE), collapse = "\n"))
+} else {
+  cat("models/sessionInfo.txt non trouvé. Exécuter source('train_model.R').")
+}
+```

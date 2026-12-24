@@ -1,0 +1,10 @@
+variable,class,missing_count,missing_percentage
+pregnant,integer,0,0
+glucose,integer,5,0.65
+pressure,integer,35,4.56
+triceps,integer,251,32.68
+insulin,integer,405,52.73
+mass,numeric,13,1.69
+pedigree,numeric,0,0
+age,integer,0,0
+diabetes,factor,0,0
