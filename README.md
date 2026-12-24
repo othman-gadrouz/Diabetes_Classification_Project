@@ -5,7 +5,8 @@ End-to-end binary classification project using `tidymodels` and `Shiny` on the s
 - **Course:** Machine Learning with R (SDBDIA3A)
 - **Instructor:** Prof. Abdellah TAHIRI, Ph.D
 - **Random Seed:** `2026`
-- **Default Evaluation Threshold:** `0.50` (interactive in Shiny)
+- **Live Shiny App:** https://othmangadrouz.shinyapps.io/diabetes-classification-sdbdia3a/
+- **Classification Threshold:** `0.40` (CV Youden's J optimal) · `0.50` reference
 
 > **Educational disclaimer:** This project uses synthetic data (`mlbench::SynthDiabetes2`, 768 observations × 9 variables) designed to mimic the structure and missingness of the historic Pima dataset. It is **not a medical device** and must not be used for diagnosis, screening, or treatment.
 

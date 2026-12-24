@@ -485,7 +485,7 @@ shiny::runApp()
 
 **Liens du projet :**
 
-- **Application Shiny déployée** : *[À compléter avec le lien shinyapps.io / Posit Connect Cloud]*
+- **Application Shiny déployée** : https://othmangadrouz.shinyapps.io/diabetes-classification-sdbdia3a/
 - **Dépôt GitHub** : https://github.com/othman-gadrouz/Diabetes_Classification_Project
 
 ---
