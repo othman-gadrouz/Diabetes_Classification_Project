@@ -343,12 +343,26 @@ threshold_results <- purrr::map_dfr(thresholds, function(thr) {
     levels = c("pos", "neg")
   )
   tibble(
-    threshold   = thr,
-    accuracy    = yardstick::accuracy_vec(oof_predictions$diabetes, pred_class),
-    sensitivity = yardstick::sens_vec(oof_predictions$diabetes, pred_class, event_level = "first"),
-    specificity = yardstick::spec_vec(oof_predictions$diabetes, pred_class, event_level = "first"),
-    precision   = yardstick::precision_vec(oof_predictions$diabetes, pred_class, event_level = "first"),
-    f1_score    = yardstick::f_meas_vec(oof_predictions$diabetes, pred_class, event_level = "first")
+    threshold = thr,
+    accuracy = yardstick::accuracy_vec(
+      oof_predictions$diabetes, pred_class
+    ),
+    sensitivity = yardstick::sens_vec(
+      oof_predictions$diabetes, pred_class,
+      event_level = "first"
+    ),
+    specificity = yardstick::spec_vec(
+      oof_predictions$diabetes, pred_class,
+      event_level = "first"
+    ),
+    precision = yardstick::precision_vec(
+      oof_predictions$diabetes, pred_class,
+      event_level = "first"
+    ),
+    f1_score = yardstick::f_meas_vec(
+      oof_predictions$diabetes, pred_class,
+      event_level = "first"
+    )
   )
 }) %>%
   mutate(youden_j = sensitivity + specificity - 1)
