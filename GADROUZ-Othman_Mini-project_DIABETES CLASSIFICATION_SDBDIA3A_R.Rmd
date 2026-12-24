@@ -62,7 +62,7 @@ best_model_name <- if (!is.null(candidate_ranking) && nrow(candidate_ranking) > 
 
 # Introduction et contexte
 
-Ce mini-projet s'inscrit dans le cadre du module *Machine Learning with R* (filière SDBDIA3A, encadré par le Prof. Abdellah TAHIRI, Ph.D). L'objectif est de construire, de manière reproductible et sans fuite de données, un workflow complet de classification binaire permettant de prédire la variable cible `diabetes` (`pos` / `neg`), puis d'exposer le modèle retenu dans une application interactive développée avec **Shiny**.
+Ce mini-projet s'inscrit dans le cadre du module *Machine Learning with R* L'objectif est de construire, de manière reproductible et sans fuite de données, un workflow complet de classification binaire permettant de prédire la variable cible `diabetes` (`pos` / `neg`), puis d'exposer le modèle retenu dans une application interactive développée avec **Shiny**.
 
 L'ensemble de la démarche suit les étapes suivantes :
 

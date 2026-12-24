@@ -6,6 +6,16 @@
 *.Rcheck/
 rsconnect/
 
+# R Markdown / LaTeX intermediate build files
+*.aux
+*.log
+*.tex
+*.toc
+*.out
+*.synctex.gz
+*.knit.md
+*_files/
+
 # OS files
 .DS_Store
 Thumbs.db
